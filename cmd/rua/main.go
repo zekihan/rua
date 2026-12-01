@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/zekihan/go-commons/log"
 	"github.com/zekihan/go-commons/metrics"
 	"github.com/zekihan/go-commons/middleware"
 	"github.com/zekihan/go-commons/utils"
@@ -95,9 +96,9 @@ func run(args []string, stdout io.Writer) error {
 		return fmt.Errorf("start: %w", err)
 	}
 
-	loggerConfig := new(utils.LoggerConfig)
+	loggerConfig := new(log.LoggerConfig)
 	loggerConfig.Level = cfg.LogLevel
-	utils.InitLogger(loggerConfig)
+	log.InitLogger(loggerConfig)
 
 	switch command {
 	case "fetch":
