@@ -10,7 +10,7 @@ require (
 	github.com/sethvargo/go-envconfig/v2 v2.0.0
 	github.com/zekihan/go-commons v1.4.2
 	go.yaml.in/yaml/v3 v3.0.6
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.65.0
 	golang.org/x/time v0.16.0
 	modernc.org/sqlite v1.63.0
 )
@@ -30,8 +30,8 @@ require (
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	github.com/valyala/fastrand v1.1.0 // indirect
 	github.com/valyala/histogram v1.2.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
