@@ -138,12 +138,21 @@ func ruleDocument(name string) string {
 func writeSources(t *testing.T, path, content string, when time.Time) {
 	t.Helper()
 
-	err := os.WriteFile(path, []byte(content), 0o600)
+	// Replace the file atomically so a concurrent poll never reads it
+	// truncated or half-written.
+	temp := path + ".tmp"
+
+	err := os.WriteFile(temp, []byte(content), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = os.Chtimes(path, when, when)
+	err = os.Chtimes(temp, when, when)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = os.Rename(temp, path)
 	if err != nil {
 		t.Fatal(err)
 	}
