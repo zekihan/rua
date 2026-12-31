@@ -202,7 +202,11 @@ func (svc *Service) Overview(ctx context.Context, filter Filter) (Overview, erro
 	}
 
 	err = svc.deps.Store.Read(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		records, loadErr := svc.loadRecords(ctx, tx, rng, filter.Domain, true)
+		// Classify the range and the first-seen history with the same rules
+		// even if the loader publishes a new set during the query.
+		set := svc.sourceSet()
+
+		records, loadErr := svc.loadRecords(ctx, tx, rng, filter.Domain, true, set)
 		if loadErr != nil {
 			return loadErr
 		}
@@ -229,7 +233,7 @@ func (svc *Service) Overview(ctx context.Context, filter Filter) (Overview, erro
 
 		overview.PolicyChanges = changes
 
-		newSources, newErr := svc.newSources(ctx, tx, rng, filter.Domain, aggregates)
+		newSources, newErr := svc.newSources(ctx, tx, rng, filter.Domain, aggregates, set)
 		if newErr != nil {
 			return newErr
 		}
@@ -484,7 +488,7 @@ func (svc *Service) policyChanges(
 		args = append(args, domain)
 	}
 
-	query += ` ORDER BY r.domain, r.begin, r.id`
+	query += ` ORDER BY r.domain, ((r.begin + r.end) / 2), r.id`
 
 	var rows []policyDBRow
 
@@ -502,25 +506,13 @@ func (svc *Service) policyChanges(
 		changes = appendPolicyChange(changes, row, current, views, rng)
 	}
 
-	// Stable order by date then domain/report for display.
-	slices.SortFunc(changes, func(first, second PolicyChange) int {
+	// Keep midpoint order within each day's changes for a domain.
+	slices.SortStableFunc(changes, func(first, second PolicyChange) int {
 		if first.Date != second.Date {
 			return strings.Compare(first.Date, second.Date)
 		}
 
-		if first.Domain != second.Domain {
-			return strings.Compare(first.Domain, second.Domain)
-		}
-
-		if first.ReportID < second.ReportID {
-			return -1
-		}
-
-		if first.ReportID > second.ReportID {
-			return 1
-		}
-
-		return 0
+		return strings.Compare(first.Domain, second.Domain)
 	})
 
 	return changes, nil
@@ -621,7 +613,7 @@ type newSourcesResult struct {
 
 func (svc *Service) newSources(
 	ctx context.Context, tx *sqlx.Tx, rng *resolvedRange, domain string,
-	inRange map[string]*sourceAgg,
+	inRange map[string]*sourceAgg, set *sources.Set,
 ) (newSourcesResult, error) {
 	result := newSourcesResult{unknown: []NewSource{}, expected: []NewSource{}}
 
@@ -629,7 +621,7 @@ func (svc *Service) newSources(
 		return result, nil
 	}
 
-	firstMid, err := svc.firstSeenBySource(ctx, tx, domain)
+	firstMid, err := svc.firstSeenBySource(ctx, tx, domain, set)
 	if err != nil {
 		return result, err
 	}
@@ -679,7 +671,7 @@ type firstSeenRow struct {
 // domain set) with MIN(midpoint), so only the narrow projection needed
 // for classification crosses into Go, never full record detail.
 func (svc *Service) firstSeenBySource(
-	ctx context.Context, tx *sqlx.Tx, domain string,
+	ctx context.Context, tx *sqlx.Tx, domain string, set *sources.Set,
 ) (map[string]int64, error) {
 	query := `SELECT source_ip, ptr, ptr_confirmed, asn, as_org, dkim_set,
 		MIN(mid) AS first_mid
@@ -722,7 +714,6 @@ func (svc *Service) firstSeenBySource(
 		return nil, fmt.Errorf("load first-seen sources: %w", err)
 	}
 
-	set := svc.sourceSet()
 	firstMid := make(map[string]int64, len(rows))
 
 	for index := range rows {
@@ -878,7 +869,7 @@ func (svc *Service) Sources(ctx context.Context, filter Filter) (SourcesResponse
 	response := SourcesResponse{Range: rng.rangeValue(), Sources: []SourceRow{}}
 
 	err = svc.deps.Store.Read(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		records, loadErr := svc.loadRecords(ctx, tx, rng, filter.Domain, true)
+		records, loadErr := svc.loadRecords(ctx, tx, rng, filter.Domain, true, svc.sourceSet())
 		if loadErr != nil {
 			return loadErr
 		}
@@ -935,7 +926,7 @@ func (svc *Service) Source(
 	}
 
 	err = svc.deps.Store.Read(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		records, loadErr := svc.loadRecords(ctx, tx, rng, filter.Domain, true)
+		records, loadErr := svc.loadRecords(ctx, tx, rng, filter.Domain, true, svc.sourceSet())
 		if loadErr != nil {
 			return loadErr
 		}

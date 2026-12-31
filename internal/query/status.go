@@ -534,7 +534,7 @@ func (svc *Service) CollectMetrics(ctx context.Context, metrics *telemetry.Metri
 			loc: time.UTC, fromStr: "", toStr: "", fromUnix: 0, toUnix: 0, days: []string{},
 		}
 
-		records, err := svc.loadRecords(ctx, tx, rng, "", false)
+		records, err := svc.loadRecords(ctx, tx, rng, "", false, svc.sourceSet())
 		if err != nil {
 			return err
 		}

@@ -14,18 +14,33 @@ func TestNextUIDDoesNotRewind(t *testing.T) {
 	fetcher, database := seedCursor(t)
 	ctx := t.Context()
 
-	err := fetcher.saveNextUID(ctx, "Reports", 5, 3)
+	_, err := fetcher.saveProgress(ctx, "Reports", 5, 2, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = fetcher.saveNextUID(ctx, "Reports", 9, 40)
+	_, err = fetcher.saveProgress(ctx, "Reports", 9, 39, 9)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = fetcher.setPending(ctx, "Reports", 5, 3, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = fetcher.setPending(ctx, "Reports", 9, 10, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = fetcher.saveProgress(ctx, "Reports", 5, 9, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	row := mailboxOf(t, database, "Reports")
-	if row.NextUID != 10 || row.UIDValidity != 5 {
+	if row.NextUID != 10 || row.UIDValidity != 5 || !row.HasPending || row.Pending != 0 {
 		t.Fatalf("mailbox = %+v", row)
 	}
 }
@@ -42,7 +57,8 @@ func TestUIDValidityResetMatchesObserved(t *testing.T) {
 	}
 
 	row := mailboxOf(t, database, "Reports")
-	if row.NextUID != 10 || row.UIDValidity != 5 || len(eventsOf(t, database)) != 0 {
+	if row.NextUID != 10 || row.UIDValidity != 5 || !row.HasPending ||
+		len(eventsOf(t, database)) != 0 {
 		t.Fatalf("mailbox = %+v events = %+v", row, eventsOf(t, database))
 	}
 
@@ -52,6 +68,9 @@ func TestUIDValidityResetMatchesObserved(t *testing.T) {
 	}
 
 	row = mailboxOf(t, database, "Reports")
+	if row.HasPending {
+		t.Fatalf("new generation inherited %d pending UIDs before search", row.Pending)
+	}
 
 	events := eventsOf(t, database)
 	if row.UIDValidity != 8 || row.NextUID != 1 || len(events) != 1 || events[0].Detail != "5->8" {
@@ -79,7 +98,7 @@ func seedCursor(t *testing.T) (*Fetcher, *store.Store) {
 		t.Fatalf("save validity applied %v err %v", applied, err)
 	}
 
-	err = fetcher.saveNextUID(ctx, "Reports", 5, 10)
+	_, err = fetcher.saveProgress(ctx, "Reports", 5, 9, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,6 +158,10 @@ func TestConcurrentFetchersDoNotRewind(t *testing.T) {
 	row := built.mailbox(t, "Reports")
 	if row.NextUID != messages+1 {
 		t.Fatalf("next = %d", row.NextUID)
+	}
+
+	if !row.HasPending || row.Pending != 0 {
+		t.Fatalf("next = %d, pending = %d, want no remaining UIDs", row.NextUID, row.Pending)
 	}
 
 	if len(built.sink.uids()) != messages || len(secondSink.uids()) != 1 {

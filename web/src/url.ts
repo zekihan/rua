@@ -31,6 +31,7 @@ export interface UrlState {
 }
 
 export const RANGE_PRESETS = ["7", "30", "90", "365", "custom"] as const;
+const DEFAULT_RANGE_DAYS = 30;
 
 export function emptyFilters(): Filters {
   return {
@@ -188,7 +189,7 @@ export function addDays(date: string, delta: number): string {
   return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
 }
 
-/** Presets: today in tz inclusive, so 7 = [today-6, today]. Custom passes through. */
+/** Presets include today in tz. An end-only link uses the API's default span. */
 export function computeRange(
   range: string,
   tz: string,
@@ -198,11 +199,13 @@ export function computeRange(
 ): { from: string; to: string } {
   if (range === "custom") {
     const today = dateInTimeZone(tz || "UTC", now);
-    return { from: customFrom || today, to: customTo || today };
+    const from =
+      customFrom || (customTo ? addDays(customTo, 1 - DEFAULT_RANGE_DAYS) : today);
+    return { from, to: customTo || today };
   }
   const n = RANGE_PRESETS.some((preset) => preset === range)
     ? Number(range)
-    : 30;
+    : DEFAULT_RANGE_DAYS;
   const to = dateInTimeZone(tz || "UTC", now);
   return { from: addDays(to, -(n - 1)), to };
 }

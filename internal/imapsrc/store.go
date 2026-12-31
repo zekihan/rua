@@ -85,10 +85,13 @@ func uint32From(value int64) (uint32, error) {
 	return uint32(value), nil
 }
 
-// setPending records how many searched UIDs are still to process. It
-// stays NULL until the first UID SEARCH of a mailbox completes.
-func (fetcher *Fetcher) setPending(ctx context.Context, name string, pending int64) error {
-	return fetcher.exec(ctx, `UPDATE mailboxes SET pending = ? WHERE name = ?`, pending, name)
+// A search only describes the backlog at the cursor it started from.
+func (fetcher *Fetcher) setPending(
+	ctx context.Context, name string, validity, next uint32, pending int64,
+) error {
+	return fetcher.exec(ctx, `UPDATE mailboxes SET pending = ?
+		WHERE name = ? AND uidvalidity = ? AND next_uid = ?`,
+		pending, name, int64(validity), int64(next))
 }
 
 func (fetcher *Fetcher) markStart(ctx context.Context, name string) error {
@@ -123,21 +126,23 @@ func (fetcher *Fetcher) markConnectFailure(ctx context.Context, name string, cau
 		now, now, resultError, clipError(cause, fetcher.secrets()...), name)
 }
 
-// saveNextUID moves the cursor forward only for the UIDVALIDITY this fetch
-// observed. A concurrent fetch that has already passed next, or that has
-// reset the generation, leaves the stored cursor where it is.
-func (fetcher *Fetcher) saveNextUID(ctx context.Context, name string, validity, next uint32) error {
+// saveProgress commits the cursor and backlog together unless another
+// fetch has already passed this UID or reset the generation.
+func (fetcher *Fetcher) saveProgress(
+	ctx context.Context, name string, validity, uid uint32, pending int64,
+) (uint32, error) {
+	next := advanceUID(uid)
 	if fetcher.beforeSave != nil {
 		fetcher.beforeSave(name, next)
 	}
 
-	_, err := fetcher.execResult(ctx, `
+	err := fetcher.exec(ctx, `
 		UPDATE mailboxes
-		SET next_uid = ?
-		WHERE name = ? AND uidvalidity = ? AND next_uid < ?`,
-		int64(next), name, int64(validity), int64(next))
+		SET next_uid = ?, pending = ?
+		WHERE name = ? AND uidvalidity = ? AND next_uid <= ?`,
+		int64(next), pending, name, int64(validity), int64(uid))
 
-	return err
+	return next, err
 }
 
 func (fetcher *Fetcher) saveUIDValidity(
@@ -174,7 +179,7 @@ func (fetcher *Fetcher) resetValidity(
 	err := fetcher.database.Write(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		result, execErr := tx.ExecContext(ctx, `
 			UPDATE mailboxes
-			SET uidvalidity = ?, next_uid = 1
+			SET uidvalidity = ?, next_uid = 1, pending = NULL
 			WHERE name = ? AND uidvalidity = ?`,
 			int64(observed), name, int64(oldValue))
 		if execErr != nil {

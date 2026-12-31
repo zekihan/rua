@@ -981,6 +981,32 @@ func TestTLSViewsAndDomains(t *testing.T) {
 	eq(t, domains.Domains[0].TLSReports, int64(1))
 }
 
+func TestTLSDomainMatchesMixedCaseFilter(t *testing.T) {
+	t.Parallel()
+
+	fx := newFixture(t, sources.Empty())
+	seedWithTLS(t, fx)
+
+	filter := fx.filter(t, "domain=Example.COM&from=2025-06-11&to=2025-06-11")
+
+	list, err := fx.svc.TLS(t.Context(), filter)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eq(t, len(list.Domains), 1)
+	eq(t, list.Domains[0].Success, int64(90))
+
+	detail, err := fx.svc.TLSDomain(t.Context(), "Example.COM", filter)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eq(t, detail.Success, list.Domains[0].Success)
+	eq(t, detail.Failure, list.Domains[0].Failure)
+	eq(t, detail.Domain, list.Domains[0].Domain)
+}
+
 func TestNewSourcesFirstSeen(t *testing.T) {
 	t.Parallel()
 
@@ -1016,6 +1042,41 @@ func TestNewSourcesFirstSeen(t *testing.T) {
 	eq(t, overview.NewUnknown[0].FirstSeen, "2025-06-10")
 	eq(t, overview.NewUnknown[0].Messages, int64(6))
 	eq(t, len(overview.NewExpected), 0)
+}
+
+func TestOverviewUsesOneSourceRuleSnapshot(t *testing.T) {
+	t.Parallel()
+
+	updated, err := sources.Parse([]byte(
+		"- name: Provider\n  expected: true\n  match:\n    cidrs: [192.0.2.0/24]\n",
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fx := newFixture(t, sources.Empty())
+	seedBasic(t, fx)
+
+	// Model a reload just after the first read of the current rule set.
+	current := sources.Empty()
+	fx.svc.deps.Sources = func() *sources.Set {
+		snapshot := current
+		current = updated
+
+		return snapshot
+	}
+
+	const dates = "from=2025-06-01&to=2025-06-15"
+
+	first := overviewFor(t, fx, dates)
+	eq(t, len(first.NewUnknown), 2)
+	eq(t, len(first.NewExpected), 0)
+
+	second := overviewFor(t, fx, dates)
+	eq(t, len(second.NewUnknown), 0)
+	eq(t, len(second.NewExpected), 1)
+	eq(t, second.NewExpected[0].Messages, second.Totals.Messages)
+	eq(t, second.NewExpected[0].FirstSeen, "2025-06-10")
 }
 
 func TestQuietAndLongWindow(t *testing.T) {
@@ -1363,6 +1424,41 @@ func TestStatusMailboxPending(t *testing.T) {
 	}
 }
 
+func TestPolicyChangesFollowMidpoints(t *testing.T) {
+	t.Parallel()
+
+	fx := newFixture(t, sources.Empty())
+	add := func(id, policy string, begin, end int64) {
+		t.Helper()
+		fx.ingest(t, aggregateXML("Receiver", id, "example.com", begin, end, policy, 100,
+			"192.0.2.1", 1, "pass", "pass", "none", "example.com", "", "", "", ""))
+	}
+
+	// Reverse arrival order. The daily window starts first, but its
+	// midpoint belongs to the day after the short window's midpoint.
+	add("late", "reject", unixTime(2025, time.June, 10, 16), unixTime(2025, time.June, 10, 22))
+	add("daily", "quarantine", unixTime(2025, time.June, 9, 16), unixTime(2025, time.June, 10, 16))
+	add("short", "none", unixTime(2025, time.June, 9, 18), unixTime(2025, time.June, 9, 20))
+
+	first := overviewFor(t, fx, "from=2025-06-09&to=2025-06-09").PolicyChanges
+	eq(t, len(first), 1)
+	eq(t, first[0].After.P, "none")
+
+	if first[0].Before != nil {
+		t.Errorf("first day inherited a later policy: %s", first[0].Before.P)
+	}
+
+	changes := overviewFor(t, fx, "from=2025-06-10&to=2025-06-10").PolicyChanges
+	eq(t, len(changes), 2)
+	eq(t, changes[0].After.P, "quarantine")
+	eq(t, changes[1].After.P, "reject")
+
+	if changes[0].Before == nil || changes[0].Before.P != "none" ||
+		changes[1].Before == nil || changes[1].Before.P != "quarantine" {
+		t.Fatalf("inconsistent policy history: %+v", changes)
+	}
+}
+
 func TestPolicyChangesIgnoreLaggingReportersAndDefaults(t *testing.T) {
 	t.Parallel()
 
@@ -1399,6 +1495,30 @@ func TestPolicyChangesIgnoreLaggingReportersAndDefaults(t *testing.T) {
 	eq(t, changes[0].Before == nil, true)
 	eq(t, changes[1].ReportID, int64(3))
 	eqSlice(t, changes[1].Fields, []string{"p", "sp", "np"})
+}
+
+func TestParseFilterCountsBothRangeEndpoints(t *testing.T) {
+	t.Parallel()
+
+	fx := newFixture(t, sources.Empty())
+	start := time.Date(2015, time.January, 1, 0, 0, 0, 0, time.UTC)
+	values := url.Values{
+		"from": {start.Format(dateLayout)},
+		"to":   {start.AddDate(0, 0, maxRangeDays-1).Format(dateLayout)},
+		"tz":   {"America/New_York"},
+	}
+
+	_, err := fx.svc.ParseFilter(values)
+	if err != nil {
+		t.Fatalf("exactly %d days: %v", maxRangeDays, err)
+	}
+
+	values.Set("to", start.AddDate(0, 0, maxRangeDays).Format(dateLayout))
+
+	_, err = fx.svc.ParseFilter(values)
+	if !errors.Is(err, ErrBadRequest) {
+		t.Fatalf("accepted %d inclusive dates: %v", maxRangeDays+1, err)
+	}
 }
 
 func TestParseFilterNormalizesDomainAndBoundsRange(t *testing.T) {

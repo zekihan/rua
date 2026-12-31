@@ -285,7 +285,7 @@ func (svc *Service) sourceReportIDs(
 		return make(map[int64]bool), nil
 	}
 
-	records, err := svc.loadRecords(ctx, tx, rng, filter.Domain, true)
+	records, err := svc.loadRecords(ctx, tx, rng, filter.Domain, true, svc.sourceSet())
 	if err != nil {
 		return nil, err
 	}

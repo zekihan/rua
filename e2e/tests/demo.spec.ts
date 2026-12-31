@@ -350,7 +350,7 @@ test("reports paginate and expose the original downloads", async ({
     const card = rows.first();
     await expect(card).toContainText(/Messages [\d,]+/);
     await expect(card.getByTestId("report-card-window")).toHaveText(
-      /^\d{1,2} \w{3} \d{2}:\d{2} – (\d{1,2} \w{3} )?\d{2}:\d{2}$/,
+      /^\d{1,2} \w{3,4}(?: \d{4})? \d{2}:\d{2} – (?:\d{1,2} \w{3,4}(?: \d{4})? )?\d{2}:\d{2}$/,
     );
     await expect(card).toContainText(/Pass rate [\d.]+%/);
     await expect(card).toContainText(/example\.(com|net|org)/);

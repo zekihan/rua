@@ -13,12 +13,7 @@ import {
   PageHeading,
   TableScroll,
 } from "../components/ui.tsx";
-import {
-  formatNumber,
-  formatPercent,
-  formatUnixDateTime,
-  formatUnixWindow,
-} from "../format.ts";
+import { formatNumber, formatPercent, formatUnixWindow } from "../format.ts";
 
 function ReportFilters({
   filters,
@@ -149,9 +144,7 @@ function ReportTable({
                   </td>
                   <td>{report.domain || "—"}</td>
                   <td className="text-xs tabular-nums">
-                    {formatUnixDateTime(report.begin, tz)}{" "}
-                    <span className="text-ink-2">to</span>{" "}
-                    {formatUnixDateTime(report.end, tz)}
+                    {formatUnixWindow(report.begin, report.end, tz, "full")}
                   </td>
                   <td className="num">
                     {tls ? "—" : formatNumber(report.messages)}

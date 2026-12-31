@@ -161,7 +161,7 @@ func (svc *Service) ParseFilter(values url.Values) (Filter, error) {
 		return Filter{}, badRequest("from %q is after to %q", fromStr, toStr)
 	}
 
-	if toDate.ordinal()-fromDate.ordinal() > maxRangeDays {
+	if toDate.ordinal()-fromDate.ordinal()+1 > maxRangeDays {
 		return Filter{}, badRequest("range longer than %d days", maxRangeDays)
 	}
 
@@ -543,6 +543,7 @@ type authDBRow struct {
 // reports whose midpoint is in rng are returned.
 func (svc *Service) loadRecords(
 	ctx context.Context, tx *sqlx.Tx, rng *resolvedRange, domain string, bounded bool,
+	set *sources.Set,
 ) ([]*enrichedRecord, error) {
 	query := `SELECT r.id AS report_id, r.begin AS begin, r.end AS end,
 		r.domain AS domain, r.org AS org, COALESCE(p.adkim, '') AS adkim,
@@ -585,8 +586,6 @@ func (svc *Service) loadRecords(
 	if err != nil {
 		return nil, err
 	}
-
-	set := svc.sourceSet()
 
 	return enrichRows(rows, authByRecord, set, rng.loc), nil
 }

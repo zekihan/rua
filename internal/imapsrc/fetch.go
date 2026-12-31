@@ -150,7 +150,7 @@ func (fetcher *Fetcher) syncAndFetch(
 		return 0, fmt.Errorf("search: %w", err)
 	}
 
-	err = fetcher.setPending(ctx, name, int64(len(uids)))
+	err = fetcher.setPending(ctx, name, info.UIDValidity, next, int64(len(uids)))
 	if err != nil {
 		return 0, err
 	}
@@ -168,15 +168,8 @@ func (fetcher *Fetcher) syncAndFetch(
 		count += advanced
 
 		if err != nil {
-			pendingErr := fetcher.setPending(ctx, name, int64(len(uids)-count))
-
-			return count, errors.Join(err, pendingErr)
+			return count, err
 		}
-	}
-
-	err = fetcher.setPending(ctx, name, 0)
-	if err != nil {
-		return count, err
 	}
 
 	return count, nil
@@ -209,7 +202,7 @@ func (fetcher *Fetcher) fetchBatch(
 		if uid < next {
 			remaining--
 
-			err = fetcher.setPending(ctx, name, int64(remaining))
+			err = fetcher.setPending(ctx, name, validity, next, int64(remaining))
 			if err != nil {
 				return next, advanced, err
 			}
@@ -227,20 +220,14 @@ func (fetcher *Fetcher) fetchBatch(
 			return next, advanced, err
 		}
 
-		next = advanceUID(uid)
+		remaining--
 
-		err = fetcher.saveNextUID(ctx, name, validity, next)
+		next, err = fetcher.saveProgress(ctx, name, validity, uid, int64(remaining))
 		if err != nil {
 			return next, advanced, err
 		}
 
 		advanced++
-		remaining--
-
-		err = fetcher.setPending(ctx, name, int64(remaining))
-		if err != nil {
-			return next, advanced, err
-		}
 	}
 
 	return next, advanced, nil

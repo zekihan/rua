@@ -199,6 +199,7 @@ func (svc *Service) TLSDomain(
 		return TLSDomainDetail{}, fmt.Errorf("tls domain: %w", err)
 	}
 
+	domain = strings.ToLower(domain)
 	detail := TLSDomainDetail{
 		Range: rng.rangeValue(), Domain: domain, Days: []TLSDay{}, Failures: []TLSFailure{},
 		Policies: []TLSPolicy{}, Reporters: []Count{}, Success: 0, Failure: 0,

@@ -5,6 +5,7 @@ import {
   buildHref,
   resolveTimeZone,
   computeRange,
+  effectiveFilters,
   dateInTimeZone,
   addDays,
   supportedTimeZones,
@@ -100,6 +101,14 @@ test("custom range passes through; addDays across month/year", () => {
   );
   assert.equal(addDays("2026-12-31", 1), "2027-01-01");
   assert.equal(addDays("2026-03-01", -1), "2026-02-28");
+});
+
+test("an end-only link uses the API's 30 days ending on that date", () => {
+  const now = new Date("2026-06-01T12:00:00Z");
+  const { filters } = parseUrl("/reports", "?to=2026-03-09&tz=America/New_York");
+  const { from, to } = effectiveFilters(filters, filters.tz, now);
+  assert.equal(from, "2026-02-08");
+  assert.equal(to, "2026-03-09");
 });
 
 test("fall-back keeps each day once in a range", () => {

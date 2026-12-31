@@ -68,6 +68,34 @@ test("report windows are compact and follow the selected tz", () => {
   assert.equal(formatUnixWindow(null, end, "UTC"), "—");
 });
 
+test("compact windows distinguish years in the selected zone", () => {
+  const begin = Date.parse("2025-11-24T15:26:00Z") / 1000;
+  const end = Date.parse("2026-11-24T20:26:00Z") / 1000;
+  assert.equal(
+    formatUnixWindow(begin, end, "UTC"),
+    "24 Nov 2025 15:26 – 24 Nov 2026 20:26",
+  );
+
+  const midnight = Date.parse("2026-01-01T00:00:00Z") / 1000;
+  assert.equal(
+    formatUnixWindow(midnight - 3600, midnight, "America/New_York"),
+    "31 Dec 18:00 – 19:00",
+  );
+});
+
+test("report windows identify both offsets during the repeated hour", () => {
+  const begin = Date.parse("2026-11-01T05:45:00Z") / 1000;
+  const end = Date.parse("2026-11-01T06:15:00Z") / 1000;
+  assert.equal(
+    formatUnixWindow(begin, end, "America/New_York"),
+    "1 Nov 01:45 GMT-4 – 01:15 GMT-5",
+  );
+  assert.equal(
+    formatUnixWindow(begin, end, "America/New_York", "full"),
+    "1 Nov 2026, 01:45 GMT-4 – 1 Nov 2026, 01:15 GMT-5",
+  );
+});
+
 test("timestamps outside the Date range render a placeholder", () => {
   const huge = 9e15;
   assert.equal(formatUnixDate(huge, "UTC"), "—");
