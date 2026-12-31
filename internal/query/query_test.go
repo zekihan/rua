@@ -1363,6 +1363,41 @@ func TestStatusMailboxPending(t *testing.T) {
 	}
 }
 
+func TestPolicyChangesFollowMidpoints(t *testing.T) {
+	t.Parallel()
+
+	fx := newFixture(t, sources.Empty())
+	add := func(id, policy string, begin, end int64) {
+		t.Helper()
+		fx.ingest(t, aggregateXML("Receiver", id, "example.com", begin, end, policy, 100,
+			"192.0.2.1", 1, "pass", "pass", "none", "example.com", "", "", "", ""))
+	}
+
+	// Reverse arrival order. The daily window starts first, but its
+	// midpoint belongs to the day after the short window's midpoint.
+	add("late", "reject", unixTime(2025, time.June, 10, 16), unixTime(2025, time.June, 10, 22))
+	add("daily", "quarantine", unixTime(2025, time.June, 9, 16), unixTime(2025, time.June, 10, 16))
+	add("short", "none", unixTime(2025, time.June, 9, 18), unixTime(2025, time.June, 9, 20))
+
+	first := overviewFor(t, fx, "from=2025-06-09&to=2025-06-09").PolicyChanges
+	eq(t, len(first), 1)
+	eq(t, first[0].After.P, "none")
+
+	if first[0].Before != nil {
+		t.Errorf("first day inherited a later policy: %s", first[0].Before.P)
+	}
+
+	changes := overviewFor(t, fx, "from=2025-06-10&to=2025-06-10").PolicyChanges
+	eq(t, len(changes), 2)
+	eq(t, changes[0].After.P, "quarantine")
+	eq(t, changes[1].After.P, "reject")
+
+	if changes[0].Before == nil || changes[0].Before.P != "none" ||
+		changes[1].Before == nil || changes[1].Before.P != "quarantine" {
+		t.Fatalf("inconsistent policy history: %+v", changes)
+	}
+}
+
 func TestPolicyChangesIgnoreLaggingReportersAndDefaults(t *testing.T) {
 	t.Parallel()
 

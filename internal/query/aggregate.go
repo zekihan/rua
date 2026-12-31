@@ -484,7 +484,7 @@ func (svc *Service) policyChanges(
 		args = append(args, domain)
 	}
 
-	query += ` ORDER BY r.domain, r.begin, r.id`
+	query += ` ORDER BY r.domain, ((r.begin + r.end) / 2), r.id`
 
 	var rows []policyDBRow
 
@@ -502,25 +502,13 @@ func (svc *Service) policyChanges(
 		changes = appendPolicyChange(changes, row, current, views, rng)
 	}
 
-	// Stable order by date then domain/report for display.
-	slices.SortFunc(changes, func(first, second PolicyChange) int {
+	// Keep midpoint order within each day's changes for a domain.
+	slices.SortStableFunc(changes, func(first, second PolicyChange) int {
 		if first.Date != second.Date {
 			return strings.Compare(first.Date, second.Date)
 		}
 
-		if first.Domain != second.Domain {
-			return strings.Compare(first.Domain, second.Domain)
-		}
-
-		if first.ReportID < second.ReportID {
-			return -1
-		}
-
-		if first.ReportID > second.ReportID {
-			return 1
-		}
-
-		return 0
+		return strings.Compare(first.Domain, second.Domain)
 	})
 
 	return changes, nil
