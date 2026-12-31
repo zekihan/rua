@@ -240,6 +240,45 @@ func assertNoLeak(t *testing.T, spec *scriptSpec, user, pass, want string, retry
 	}
 }
 
+func TestMissingLiteralStopsCursor(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name string
+		size int64
+	}{
+		{name: "body", size: 80},
+		{name: "header", size: 2048},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			spec := new(scriptSpec)
+			spec.messages = []scriptMsg{
+				{uid: 1, size: 0, header: nil, body: []byte{}},
+				{uid: 2, size: test.size, header: nil, body: nil},
+				{uid: 3, size: 4, header: nil, body: []byte("next")},
+			}
+			addr, _ := listenScript(t, spec)
+			fetcher, database, sink := scriptFetcher(
+				t, addr, tlsNone, testUser, testPassword, []string{"Reports"}, 1024,
+			)
+
+			err := fetcher.FetchOnce(t.Context())
+
+			row := mailboxOf(t, database, "Reports")
+			if err == nil || !strings.Contains(err.Error(), errBodyMissing.Error()) ||
+				row.NextUID != 2 || !row.HasPending || row.Pending != 2 {
+				t.Fatalf("fetch error = %v, next = %d, pending = %d", err, row.NextUID, row.Pending)
+			}
+
+			if len(sink.ingested) != 1 || sink.ingested[0].src.UID != 1 || len(sink.skipped) != 0 {
+				t.Fatalf("ingested %v, skipped %d", sink.uids(), len(sink.skipped))
+			}
+		})
+	}
+}
+
 func TestLiteralLimits(t *testing.T) {
 	t.Parallel()
 
@@ -629,9 +668,12 @@ func (spec *scriptSpec) writeFetch(writer *bufio.Writer, tag, args string) bool 
 		section = "BODY[HEADER]"
 	}
 
-	prefix := "* " + strconv.Itoa(msg.uid) + " FETCH (UID " + strconv.Itoa(msg.uid) + " " +
-		section + " {" + strconv.Itoa(len(literal)) + "}"
-	if !writeLine(writer, prefix) {
+	prefix := "* " + strconv.Itoa(msg.uid) + " FETCH (UID " + strconv.Itoa(msg.uid) + " " + section
+	if literal == nil {
+		return writeLine(writer, prefix+" NIL)") && writeLine(writer, tag+" OK FETCH completed")
+	}
+
+	if !writeLine(writer, prefix+" {"+strconv.Itoa(len(literal))+"}") {
 		return false
 	}
 

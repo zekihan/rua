@@ -268,7 +268,8 @@ func readBodySection(
 	body *imap.FetchItemBodySection,
 	keep int64,
 ) error {
-	if body != nil && !data.MatchCommand(body) {
+	// A NIL section is unavailable, unlike a literal of length zero.
+	if data.Literal == nil || (body != nil && !data.MatchCommand(body)) {
 		return discardLiteral(data.Literal)
 	}
 
@@ -308,10 +309,6 @@ func discardLiteral(reader imap.LiteralReader) error {
 // is read so a literal longer than keep is reported as overflow without
 // holding it.
 func readLiteral(reader imap.LiteralReader, keep int64) ([]byte, bool, error) {
-	if reader == nil {
-		return []byte{}, false, nil
-	}
-
 	if keep < 0 {
 		keep = 0
 	}
