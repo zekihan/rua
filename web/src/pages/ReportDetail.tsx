@@ -5,7 +5,7 @@ import { Loading, ErrorBox, Empty, PageHeading } from "../components/ui.tsx";
 import { ReportMarkers } from "../components/ReportMarkers.tsx";
 import { ReportRecords } from "./reports/ReportRecords.tsx";
 import { ReportTlsPolicies } from "./reports/ReportTlsPolicies.tsx";
-import { formatPercent, formatUnixDateTime } from "../format.ts";
+import { formatPercent, formatUnixWindow } from "../format.ts";
 
 export default function ReportDetail(p: PageProps) {
   const id = p.state.id;
@@ -28,7 +28,7 @@ export default function ReportDetail(p: PageProps) {
       <p className="muted [overflow-wrap:anywhere]">
         {r.kind} · {r.org} · {r.domain} · report ID{" "}
         <span className="mono">{r.reportId || "—"}</span> ·{" "}
-        {formatUnixDateTime(r.begin, p.tz)} – {formatUnixDateTime(r.end, p.tz)}{" "}
+        {formatUnixWindow(r.begin, r.end, p.tz, "full")}{" "}
         <ReportMarkers report={r} />
       </p>
       <div className="flex flex-wrap gap-2.5">

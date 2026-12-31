@@ -70,28 +70,38 @@ export function formatUnixWindow(
   begin: number | null | undefined,
   end: number | null | undefined,
   tz: string,
+  style: "compact" | "full" = "compact",
 ): string {
   const start = validDate(begin);
   const finish = validDate(end);
   if (!start || !finish) return "—";
   try {
-    const zone = tz || "UTC";
-    const day = new Intl.DateTimeFormat("en-GB", {
-      timeZone: zone,
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz || "UTC",
+      year: "numeric",
       day: "numeric",
       month: "short",
-    });
-    const time = new Intl.DateTimeFormat("en-GB", {
-      timeZone: zone,
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
+      timeZoneName: "shortOffset",
     });
-    const startDay = day.format(start);
-    const endDay = day.format(finish);
-    return startDay === endDay
-      ? `${startDay} ${time.format(start)} – ${time.format(finish)}`
-      : `${startDay} ${time.format(start)} – ${endDay} ${time.format(finish)}`;
+    const parts = (date: Date) =>
+      Object.fromEntries(
+        formatter.formatToParts(date).map(({ type, value }) => [type, value]),
+      );
+    const first = parts(start);
+    const last = parts(finish);
+    const showYear = style === "full" || first.year !== last.year;
+    const showOffset = first.timeZoneName !== last.timeZoneName;
+    const day = (p: typeof first) =>
+      `${p.day} ${p.month}${showYear ? " " + p.year : ""}`;
+    const time = (p: typeof first) =>
+      `${p.hour}:${p.minute}${showOffset ? " " + p.timeZoneName : ""}`;
+    const stamp = (p: typeof first) =>
+      `${day(p)}${style === "full" ? ", " : " "}${time(p)}`;
+    const sameDay = style === "compact" && day(first) === day(last);
+    return `${stamp(first)} – ${sameDay ? time(last) : stamp(last)}`;
   } catch {
     return `${start.toISOString()} – ${finish.toISOString()}`;
   }
