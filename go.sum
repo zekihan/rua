@@ -55,8 +55,8 @@ github.com/valyala/fastrand v1.1.0/go.mod h1:HWqCzkrkg6QXT8V2EXWvXCoow7vLwOFN002
 github.com/valyala/histogram v1.2.0 h1:wyYGAZZt3CpwUiIb9AU/Zbllg1llXyrtApRS815OLoQ=
 github.com/valyala/histogram v1.2.0/go.mod h1:Hb4kBwb4UxsaNbbbh+RRz8ZR6pdodR57tzWUS3BUzXY=
 github.com/yuin/goldmark v1.4.13/go.mod h1:6yULJ656Px+3vBD8DxQVa3kxgyrAnzto9xy5taEt/CY=
-github.com/zekihan/go-commons v1.7.0 h1:5CBGfr7hzbzaN4zJzFhIwlo+JukP49EXy8cIbU47OIE=
-github.com/zekihan/go-commons v1.7.0/go.mod h1:helecTi1ZHv3O4oEbeQ/QH/xFYPtFtgiC01jyozy4yU=
+github.com/zekihan/go-commons v1.7.1 h1:9exJz9InYt1cX5Hman90tW/M8hGbRZbzaU0ZRJFTYwc=
+github.com/zekihan/go-commons v1.7.1/go.mod h1:QgOLYGE8h5HtGJRWQe7FZFx4Bh9WIaW68jxLXxhg+S4=
 go.yaml.in/yaml/v4 v4.0.0 h1:/LG1pNO84Z4l603j/xMn69CcS5OYhMQ/f7l2LoQUGuw=
 go.yaml.in/yaml/v4 v4.0.0/go.mod h1:aZqd9kCMsGL7AuUv/m/PvWLdg5sjJsZ4oHDEnfPPfY0=
 golang.org/x/crypto v0.0.0-20190308221718-c2843e01d9a2/go.mod h1:djNgcEr1/C05ACkg1iLfiJU5Ep61QUkGW8qpdssI0+w=
