@@ -1497,6 +1497,30 @@ func TestPolicyChangesIgnoreLaggingReportersAndDefaults(t *testing.T) {
 	eqSlice(t, changes[1].Fields, []string{"p", "sp", "np"})
 }
 
+func TestParseFilterCountsBothRangeEndpoints(t *testing.T) {
+	t.Parallel()
+
+	fx := newFixture(t, sources.Empty())
+	start := time.Date(2015, time.January, 1, 0, 0, 0, 0, time.UTC)
+	values := url.Values{
+		"from": {start.Format(dateLayout)},
+		"to":   {start.AddDate(0, 0, maxRangeDays-1).Format(dateLayout)},
+		"tz":   {"America/New_York"},
+	}
+
+	_, err := fx.svc.ParseFilter(values)
+	if err != nil {
+		t.Fatalf("exactly %d days: %v", maxRangeDays, err)
+	}
+
+	values.Set("to", start.AddDate(0, 0, maxRangeDays).Format(dateLayout))
+
+	_, err = fx.svc.ParseFilter(values)
+	if !errors.Is(err, ErrBadRequest) {
+		t.Fatalf("accepted %d inclusive dates: %v", maxRangeDays+1, err)
+	}
+}
+
 func TestParseFilterNormalizesDomainAndBoundsRange(t *testing.T) {
 	t.Parallel()
 

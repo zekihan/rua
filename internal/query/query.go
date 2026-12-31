@@ -161,7 +161,7 @@ func (svc *Service) ParseFilter(values url.Values) (Filter, error) {
 		return Filter{}, badRequest("from %q is after to %q", fromStr, toStr)
 	}
 
-	if toDate.ordinal()-fromDate.ordinal() > maxRangeDays {
+	if toDate.ordinal()-fromDate.ordinal()+1 > maxRangeDays {
 		return Filter{}, badRequest("range longer than %d days", maxRangeDays)
 	}
 
