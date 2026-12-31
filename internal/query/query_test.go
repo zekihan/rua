@@ -981,6 +981,32 @@ func TestTLSViewsAndDomains(t *testing.T) {
 	eq(t, domains.Domains[0].TLSReports, int64(1))
 }
 
+func TestTLSDomainMatchesMixedCaseFilter(t *testing.T) {
+	t.Parallel()
+
+	fx := newFixture(t, sources.Empty())
+	seedWithTLS(t, fx)
+
+	filter := fx.filter(t, "domain=Example.COM&from=2025-06-11&to=2025-06-11")
+
+	list, err := fx.svc.TLS(t.Context(), filter)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eq(t, len(list.Domains), 1)
+	eq(t, list.Domains[0].Success, int64(90))
+
+	detail, err := fx.svc.TLSDomain(t.Context(), "Example.COM", filter)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eq(t, detail.Success, list.Domains[0].Success)
+	eq(t, detail.Failure, list.Domains[0].Failure)
+	eq(t, detail.Domain, list.Domains[0].Domain)
+}
+
 func TestNewSourcesFirstSeen(t *testing.T) {
 	t.Parallel()
 
