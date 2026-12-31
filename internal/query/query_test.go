@@ -1044,6 +1044,41 @@ func TestNewSourcesFirstSeen(t *testing.T) {
 	eq(t, len(overview.NewExpected), 0)
 }
 
+func TestOverviewUsesOneSourceRuleSnapshot(t *testing.T) {
+	t.Parallel()
+
+	updated, err := sources.Parse([]byte(
+		"- name: Provider\n  expected: true\n  match:\n    cidrs: [192.0.2.0/24]\n",
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fx := newFixture(t, sources.Empty())
+	seedBasic(t, fx)
+
+	// Model a reload just after the first read of the current rule set.
+	current := sources.Empty()
+	fx.svc.deps.Sources = func() *sources.Set {
+		snapshot := current
+		current = updated
+
+		return snapshot
+	}
+
+	const dates = "from=2025-06-01&to=2025-06-15"
+
+	first := overviewFor(t, fx, dates)
+	eq(t, len(first.NewUnknown), 2)
+	eq(t, len(first.NewExpected), 0)
+
+	second := overviewFor(t, fx, dates)
+	eq(t, len(second.NewUnknown), 0)
+	eq(t, len(second.NewExpected), 1)
+	eq(t, second.NewExpected[0].Messages, second.Totals.Messages)
+	eq(t, second.NewExpected[0].FirstSeen, "2025-06-10")
+}
+
 func TestQuietAndLongWindow(t *testing.T) {
 	t.Parallel()
 
