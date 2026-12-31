@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   checks:
-    uses: zekihan/release-workflows/.github/workflows/go-checks.yaml@b9e0a6063efc46d790c74e42cecc3269a893b092 # main
+    uses: zekihan/release-workflows/.github/workflows/go-checks.yaml@79da02c6784011aa24c1fa31cf2bf8dd99fdae0f # main
     with:
       node-version: '26.15.1' # renovate: depName=node datasource=node-version versioning=node
       node-cache-dependency-path: web/package-lock.json
